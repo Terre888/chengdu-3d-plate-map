@@ -893,6 +893,7 @@
         animate: (t) => {
           planePivot.rotation.y = -t * 0.72;
           planePivot.position.y = 2.65 + Math.sin(t * 1.8) * 0.22;
+          plane.rotation.x = -Math.cos(t * 1.8) * 0.09; // nose pitches up gently when climbing
         }
       };
     }, 3.9, 0, 0);
@@ -1188,14 +1189,15 @@
       fin.position.set(0, 0.32, -1.02);
       jet.add(fus, nose, wing, tail, fin);
       jet.position.set(2.35, 0, 0);
-      jet.rotation.z = 0.24;
+      jet.rotation.z = 0.24; // bank inward toward turn center
       pivot.add(jet);
       g.add(pivot);
       return {
         group: g,
         animate: (t) => {
-          pivot.rotation.y = t * 0.62;
+          pivot.rotation.y = -t * 0.62; // negative Y-rotation moves (+R,0,0) toward +Z (nose-first!)
           pivot.position.y = 3.6 + Math.sin(t * 1.6) * 0.28;
+          jet.rotation.x = -Math.cos(t * 1.6) * 0.10; // pitch nose up when ascending
         }
       };
     }, 4.6, 0, 0);
