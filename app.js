@@ -128,6 +128,7 @@
     labelMode: 'smart',      // 'smart' | 'all' | 'off'
     showBorders: true,
     showRingLabels: true,
+    showCars: true,
     ringVisible: { ring1: true, ring2: true, ring3: true, ring4: true, ring5: true, ring6: true },
     hoveredId: null,
     selectedId: null,
@@ -488,6 +489,141 @@
     ring6: '六环·二绕'
   };
 
+  // ---- Stylized 3D Miniature Cars Cruising Clockwise on Rings 1–4 (一环至四环) ----
+  const ringCars = [];
+  const CAR_COUNTS = { ring1: 2, ring2: 3, ring3: 3, ring4: 3, ring5: 0, ring6: 0 };
+  const CAR_SPEEDS = { ring1: 5.8, ring2: 7.0, ring3: 8.6, ring4: 10.6 };
+  const CAR_PAINTS = [0xf8fafc, 0xfef3c7, 0xe0f2fe, 0xfde68a, 0xf1f5f9, 0xdbeafe];
+
+  // Shared car part geometries for high performance
+  const carSharedGeo = {
+    body: new THREE.BoxGeometry(0.92, 0.36, 1.88),
+    cabin: new THREE.BoxGeometry(0.76, 0.28, 0.96),
+    wheel: new THREE.CylinderGeometry(0.16, 0.16, 0.14, 10),
+    lamp: new THREE.BoxGeometry(0.20, 0.11, 0.08),
+    headGlow: new THREE.ConeGeometry(0.42, 1.45, 10, 1, true),
+    tailTrail: new THREE.PlaneGeometry(0.68, 1.65)
+  };
+  carSharedGeo.wheel.rotateZ(Math.PI / 2);
+  carSharedGeo.headGlow.rotateX(-Math.PI / 2);
+  carSharedGeo.tailTrail.rotateX(-Math.PI / 2);
+
+  const carGlassMat = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    roughness: 0.15,
+    metalness: 0.85
+  });
+  const carWheelMat = new THREE.MeshStandardMaterial({
+    color: 0x111827,
+    roughness: 0.85,
+    metalness: 0.1
+  });
+  const carHeadLampMat = new THREE.MeshBasicMaterial({ color: 0xfff7cc });
+  const carTailLampMat = new THREE.MeshBasicMaterial({ color: 0xff2e43 });
+
+  function createCarMesh(bodyHex, ringAccentHex) {
+    const car = new THREE.Group();
+
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: bodyHex,
+      emissive: bodyHex,
+      emissiveIntensity: 0.14,
+      roughness: 0.28,
+      metalness: 0.42,
+      transparent: true,
+      opacity: 1.0
+    });
+    const body = new THREE.Mesh(carSharedGeo.body, bodyMat);
+    body.position.y = 0.28;
+    body.castShadow = true;
+    car.add(body);
+
+    const cabin = new THREE.Mesh(carSharedGeo.cabin, carGlassMat);
+    cabin.position.set(0, 0.56, -0.10);
+    car.add(cabin);
+
+    // Subtle colored roof accent strip matching the ring color
+    const roofStripGeo = new THREE.BoxGeometry(0.68, 0.04, 0.62);
+    const roofStripMat = new THREE.MeshBasicMaterial({
+      color: ringAccentHex,
+      transparent: true,
+      opacity: 0.92
+    });
+    const roofStrip = new THREE.Mesh(roofStripGeo, roofStripMat);
+    roofStrip.position.set(0, 0.71, -0.10);
+    car.add(roofStrip);
+
+    // 4 wheels
+    const wPositions = [[-0.44, 0.16, 0.56], [0.44, 0.16, 0.56], [-0.44, 0.16, -0.56], [0.44, 0.16, -0.56]];
+    for (let i = 0; i < 4; i++) {
+      const w = new THREE.Mesh(carSharedGeo.wheel, carWheelMat);
+      w.position.set(wPositions[i][0], wPositions[i][1], wPositions[i][2]);
+      car.add(w);
+    }
+
+    // Dual warm headlights (+Z is forward)
+    const hlL = new THREE.Mesh(carSharedGeo.lamp, carHeadLampMat);
+    hlL.position.set(-0.28, 0.30, 0.95);
+    const hlR = new THREE.Mesh(carSharedGeo.lamp, carHeadLampMat);
+    hlR.position.set(0.28, 0.30, 0.95);
+    car.add(hlL, hlR);
+
+    // Soft forward headlight beam cone
+    const headGlowMat = new THREE.MeshBasicMaterial({
+      color: 0xffe8a3,
+      transparent: true,
+      opacity: 0.20,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending
+    });
+    const headGlow = new THREE.Mesh(carSharedGeo.headGlow, headGlowMat);
+    headGlow.position.set(0, 0.24, 1.68);
+    car.add(headGlow);
+
+    // Dual ruby taillights (-Z is rear)
+    const tlL = new THREE.Mesh(carSharedGeo.lamp, carTailLampMat);
+    tlL.position.set(-0.28, 0.30, -0.95);
+    const tlR = new THREE.Mesh(carSharedGeo.lamp, carTailLampMat);
+    tlR.position.set(0.28, 0.30, -0.95);
+    car.add(tlL, tlR);
+
+    // Soft glowing taillight streak behind the car
+    const tailTrailMat = new THREE.MeshBasicMaterial({
+      color: 0xff3b5c,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending
+    });
+    const tailTrail = new THREE.Mesh(carSharedGeo.tailTrail, tailTrailMat);
+    tailTrail.position.set(0, 0.22, -1.78);
+    car.add(tailTrail);
+
+    car.userData.fadeMats = [bodyMat, roofStripMat, headGlowMat, tailTrailMat];
+    return car;
+  }
+
+  // Returns +1 if curve runs clockwise around Tianfu Square (top-down +X East, +Z South), else -1
+  function isCurveClockwise(curve) {
+    let crossSum = 0;
+    const samples = 48;
+    for (let i = 0; i < samples; i++) {
+      const u0 = i / samples;
+      const u1 = Math.min(0.999, (i + 0.5) / samples);
+      const p0 = curve.getPointAt(u0);
+      const p1 = curve.getPointAt(u1);
+      const rx = p0.x - TIANFU_X;
+      const rz = p0.z - TIANFU_Z;
+      const tx = p1.x - p0.x;
+      const tz = p1.z - p0.z;
+      // Top-down clockwise (N -> E -> S -> W): rx * tz - rz * tx > 0
+      crossSum += (rx * tz - rz * tx);
+    }
+    return crossSum >= 0;
+  }
+
   ringOrder.forEach((rk) => {
     const rInfo = DATA.rings[rk];
     if (!rInfo) return;
@@ -513,6 +649,7 @@
     });
 
     let badgeAnchor = null;
+    let primaryCurve = null;
 
     rInfo.segments.forEach((seg, segIdx) => {
       if (!seg || seg.length < 2) return;
@@ -525,7 +662,12 @@
         }
       }
       const vecs = ptsRaw.map((pt) => new THREE.Vector3(toWorldX(pt[0]), 0, toWorldZ(pt[1])));
-      const curve = new THREE.CatmullRomCurve3(vecs, !!rInfo.closed, 'centripetal', 0.4);
+      let curve = new THREE.CatmullRomCurve3(vecs, !!rInfo.closed, 'centripetal', 0.4);
+      // Orient every ring curve strictly CLOCKWISE (顺时针) when viewed from above!
+      if (!isCurveClockwise(curve)) {
+        vecs.reverse();
+        curve = new THREE.CatmullRomCurve3(vecs, !!rInfo.closed, 'centripetal', 0.4);
+      }
       const tubularSegs = Math.max(48, vecs.length * 6);
 
       const coreGeo = new THREE.TubeGeometry(curve, tubularSegs, tubeR, 10, !!rInfo.closed);
@@ -537,12 +679,14 @@
       const glowMesh = new THREE.Mesh(glowGeo, glowMat);
       rGroup.add(glowMesh);
 
+      if (!primaryCurve || curve.getLength() > primaryCurve.getLength()) {
+        primaryCurve = curve;
+      }
+
       // Pick clean non-overlapping anchor point along the ring for its floating label badge
       if (segIdx === 0 || (rk === 'ring6' && segIdx === 1)) {
-        // Choose top-north or distinctive angle per ring so the 6 ring badges cascade cleanly!
         let bestPt = curve.getPointAt(0.25);
         if (rInfo.closed) {
-          // Sample 96 points and stagger badge azimuths cleanly so rings 1-4 never overlap!
           const targetAngles = { ring1: -2.18, ring2: -1.32, ring3: -0.78, ring4: -0.36 };
           const ta = targetAngles[rk] ?? -1.5;
           let bestDiff = 1e9;
@@ -554,18 +698,52 @@
             if (diff < bestDiff) { bestDiff = diff; bestPt = pt; }
           }
         } else if (rk === 'ring5') {
-          bestPt = curve.getPointAt(0.16);
+          // Curve was reversed to clockwise -> anchor near NW (~0.84 along CW arc)
+          let bestDiff = 1e9;
+          for (let s = 0; s < 96; s++) {
+            const pt = curve.getPointAt(s / 96);
+            const ang = Math.atan2(pt.z - TIANFU_Z, pt.x - TIANFU_X);
+            let diff = Math.abs(ang - (-2.55));
+            if (diff > Math.PI) diff = 2 * Math.PI - diff;
+            if (diff < bestDiff) { bestDiff = diff; bestPt = pt; }
+          }
         } else if (rk === 'ring6' && segIdx === 1) {
-          bestPt = curve.getPointAt(0.55);
+          bestPt = curve.getPointAt(0.45);
         }
         badgeAnchor = bestPt.clone();
       }
     });
 
+    // Spawn 2–3 miniature 3D cars cruising strictly clockwise on Rings 1–4!
+    const carGroup = new THREE.Group();
+    rGroup.add(carGroup);
+    const nCars = CAR_COUNTS[rk] || 0;
+    if (primaryCurve && nCars > 0) {
+      const totalLen = primaryCurve.getLength();
+      const baseSpeed = CAR_SPEEDS[rk] || 8.0;
+      const carScale = rk === 'ring1' ? 0.96 : (rk === 'ring2' ? 1.04 : (rk === 'ring3' ? 1.16 : 1.24));
+      for (let c = 0; c < nCars; c++) {
+        const paint = CAR_PAINTS[(ringCars.length + c) % CAR_PAINTS.length];
+        const carMesh = createCarMesh(paint, colorHex);
+        carMesh.scale.setScalar(carScale);
+        carGroup.add(carMesh);
+        ringCars.push({
+          ringKey: rk,
+          curve: primaryCurve,
+          closed: !!rInfo.closed,
+          mesh: carMesh,
+          u: (c + 0.12) / nCars,
+          uSpeed: baseSpeed / Math.max(totalLen, 1),
+          yOffset: tubeR + 0.04
+        });
+      }
+    }
+
     rGroup.position.y = baseY;
     ringsGroup.add(rGroup);
     ringObjects[rk] = {
       group: rGroup,
+      carGroup,
       info: rInfo,
       baseY,
       curY: baseY,
@@ -1019,6 +1197,18 @@
     state.showRingLabels = e.target.checked;
   });
 
+  const chkCars = document.getElementById('chk-cars');
+  if (chkCars) {
+    chkCars.addEventListener('change', (e) => {
+      state.showCars = e.target.checked;
+      ringOrder.forEach((rk) => {
+        if (ringObjects[rk] && ringObjects[rk].carGroup) {
+          ringObjects[rk].carGroup.visible = state.showCars;
+        }
+      });
+    });
+  }
+
   // Panel collapse toggle
   document.getElementById('btn-toggle-panel').addEventListener('click', () => {
     const isCollapsed = controlPanelEl.classList.contains('collapsed');
@@ -1412,12 +1602,32 @@
       }
     }
 
-    // 3. Smoothly animate ring road elevations
+    // 3. Smoothly animate ring road elevations & clockwise 3D traffic
     for (let i = 0; i < ringOrder.length; i++) {
       const ro = ringObjects[ringOrder[i]];
       if (Math.abs(ro.curY - ro.targetY) > 0.003) {
         ro.curY += (ro.targetY - ro.curY) * lerpK;
         ro.group.position.y = ro.curY;
+      }
+    }
+
+    if (state.showCars) {
+      for (let i = 0; i < ringCars.length; i++) {
+        const c = ringCars[i];
+        c.u = (c.u + c.uSpeed * dt) % 1.0;
+        const pos = c.curve.getPointAt(c.u);
+        const tan = c.curve.getTangentAt(c.u);
+        c.mesh.position.set(pos.x, c.yOffset, pos.z);
+        c.mesh.rotation.y = Math.atan2(tan.x, tan.z);
+
+        // Smooth edge fade-in / fade-out on open outer arcs (Ring 5 & Ring 6)
+        if (!c.closed && c.mesh.userData.fadeMats) {
+          const edgeFade = Math.min(1.0, Math.min(c.u, 1.0 - c.u) * 14.0);
+          c.mesh.userData.fadeMats[0].opacity = edgeFade;
+          c.mesh.userData.fadeMats[1].opacity = 0.92 * edgeFade;
+          c.mesh.userData.fadeMats[2].opacity = 0.20 * edgeFade;
+          c.mesh.userData.fadeMats[3].opacity = 0.28 * edgeFade;
+        }
       }
     }
 
