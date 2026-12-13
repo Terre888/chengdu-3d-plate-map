@@ -39,18 +39,41 @@
   };
 
   const CATEGORY_META = {
-    luxury:     { label: '顶豪核芯', color: '#ef4f54' },
-    core:       { label: '老城核芯', color: '#8b46c8' },
-    mature:     { label: '成熟品质', color: '#f5ce24' },
-    growth:     { label: '成长改善', color: '#f5a623' },
-    improve:    { label: '热点改善', color: '#f0a3ab' },
-    mainstream: { label: '主流居住', color: '#69aef0' },
-    eco:        { label: '生态公园', color: '#48db48' },
-    mint:       { label: '滨水新城', color: '#5ee6b0' },
-    special:    { label: '特色/枢纽', color: '#e2e8f0' },
-    outer_light:{ label: '外围刚需', color: '#a6b2c2' },
-    outer_dark: { label: '远郊待兴', color: '#788496' }
+    luxury:     { label: '顶豪核芯', color: '#f03847' },
+    core:       { label: '老城核芯', color: '#8b35e8' },
+    mature:     { label: '成熟品质', color: '#facc15' },
+    growth:     { label: '成长改善', color: '#fb923c' },
+    improve:    { label: '热点改善', color: '#f47296' },
+    mainstream: { label: '主流居住', color: '#2b8eff' },
+    eco:        { label: '生态公园', color: '#16c758' },
+    mint:       { label: '滨水新城', color: '#14b8a6' },
+    special:    { label: '特色/枢纽', color: '#e8eef5' },
+    outer_light:{ label: '外围刚需', color: '#948b80' },
+    outer_dark: { label: '远郊待兴', color: '#4b5563' }
   };
+
+  // Helper: convert sRGB hex to Linear Three.js Color for true vivid tones under ACESFilmic + sRGBEncoding
+  function srgbColor(hex) {
+    return new THREE.Color(hex).convertSRGBToLinear();
+  }
+
+  // Deterministic subtle tonal variation per plate so adjacent same-category blocks stay cleanly distinguishable
+  function applyPlateMicroTone(colorObj, plateId, strength) {
+    const hsl = {};
+    colorObj.getHSL(hsl);
+    // Golden-ratio hash in [-1, 1]
+    const h1 = ((plateId * 2654435761) >>> 0) / 4294967295;
+    const h2 = (((plateId * 1597334677) ^ 0x5bd1e995) >>> 0) / 4294967295;
+    const dHue = (h1 - 0.5) * 0.022 * strength;
+    const dLit = (h2 - 0.5) * 0.085 * strength;
+    const dSat = (h1 - 0.5) * 0.06 * strength;
+    colorObj.setHSL(
+      (hsl.h + dHue + 1) % 1,
+      Math.max(0, Math.min(1, hsl.s + dSat)),
+      Math.max(0.06, Math.min(0.88, hsl.l + dLit))
+    );
+    return colorObj;
+  }
 
   const RING_BELT_ORDER = ['一环内', '一至二环', '二至三环', '三至四环', '四至五环', '五至六环', '六环外'];
 
@@ -166,8 +189,9 @@
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile() ? 1.75 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04;
+  renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   wrap.appendChild(renderer.domElement);
@@ -215,10 +239,10 @@
   });
 
   // ---- Studio Architectural Lighting ----
-  const hemiLight = new THREE.HemisphereLight(0xd8e8ff, 0x131d33, 0.60);
+  const hemiLight = new THREE.HemisphereLight(0xdceaff, 0x0f172a, 0.72);
   scene.add(hemiLight);
 
-  const keyLight = new THREE.DirectionalLight(0xfff4e2, 1.18);
+  const keyLight = new THREE.DirectionalLight(0xfff5e6, 1.38);
   keyLight.position.set(-55, 130, 82);
   keyLight.castShadow = true;
   const shadowRes = isMobile() ? 1024 : 2048;
@@ -233,11 +257,11 @@
   keyLight.shadow.bias = -0.0005;
   scene.add(keyLight);
 
-  const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.56);
+  const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.52);
   rimLight.position.set(85, 58, -88);
   scene.add(rimLight);
 
-  const coreGlow = new THREE.PointLight(0xfbbf24, 0.52, 85, 1.5);
+  const coreGlow = new THREE.PointLight(0xfbbf24, 0.48, 85, 1.5);
   coreGlow.position.set(TIANFU_X, 24, TIANFU_Z);
   scene.add(coreGlow);
 
@@ -247,9 +271,9 @@
 
   const groundGeo = new THREE.CircleGeometry(155, 96);
   const groundMat = new THREE.MeshStandardMaterial({
-    color: 0x090f1e,
-    roughness: 0.88,
-    metalness: 0.18
+    color: srgbColor(0x0b1222),
+    roughness: 0.90,
+    metalness: 0.14
   });
   const groundMesh = new THREE.Mesh(groundGeo, groundMat);
   groundMesh.rotation.x = -Math.PI / 2;
@@ -328,10 +352,20 @@
   function computeBaseColorHex(p, cMode) {
     if (cMode === 'price') return priceToHex(p.priceMid);
     if (cMode === 'district') {
-      const hexStr = DISTRICT_COLORS[p.district] || '#69aef0';
+      const hexStr = DISTRICT_COLORS[p.district] || '#2b8eff';
       return parseInt(hexStr.slice(1), 16);
     }
-    return parseInt(p.origColor.slice(1), 16);
+    const meta = CATEGORY_META[p.category];
+    const hexStr = (meta && meta.color) || p.origColor;
+    return parseInt(hexStr.slice(1), 16);
+  }
+
+  function computePlateColor(p, cMode) {
+    const baseHex = computeBaseColorHex(p, cMode);
+    const col = srgbColor(baseHex);
+    // Subtle mosaic differentiation so adjacent same-category plates (e.g. blue-next-to-blue) read crisply
+    const microStrength = cMode === 'orig' ? 1.0 : (cMode === 'district' ? 0.85 : 0.35);
+    return applyPlateMicroTone(col, p.id, microStrength);
   }
 
   DATA.plates.forEach((p) => {
@@ -357,14 +391,13 @@
       curveSegments: 1
     });
 
-    const baseHex = computeBaseColorHex(p, state.colorMode);
-    const topColor = new THREE.Color(baseHex);
-    const sideColor = topColor.clone().multiplyScalar(0.68);
+    const topColor = computePlateColor(p, state.colorMode);
+    const sideColor = topColor.clone().multiplyScalar(0.50);
 
     const topMat = new THREE.MeshStandardMaterial({
       color: topColor.clone(),
-      roughness: 0.54,
-      metalness: 0.06,
+      roughness: 0.62,
+      metalness: 0.04,
       emissive: new THREE.Color(0x000000),
       emissiveIntensity: 0.0,
       transparent: true,
@@ -373,8 +406,8 @@
 
     const sideMat = new THREE.MeshStandardMaterial({
       color: sideColor.clone(),
-      roughness: 0.56,
-      metalness: 0.16,
+      roughness: 0.68,
+      metalness: 0.12,
       emissive: new THREE.Color(0x000000),
       emissiveIntensity: 0.0,
       transparent: true,
@@ -525,11 +558,11 @@
     const car = new THREE.Group();
 
     const bodyMat = new THREE.MeshStandardMaterial({
-      color: bodyHex,
-      emissive: bodyHex,
-      emissiveIntensity: 0.14,
-      roughness: 0.28,
-      metalness: 0.42,
+      color: srgbColor(bodyHex),
+      emissive: srgbColor(bodyHex),
+      emissiveIntensity: 0.16,
+      roughness: 0.30,
+      metalness: 0.36,
       transparent: true,
       opacity: 1.0
     });
@@ -545,9 +578,9 @@
     // Subtle colored roof accent strip matching the ring color
     const roofStripGeo = new THREE.BoxGeometry(0.68, 0.04, 0.62);
     const roofStripMat = new THREE.MeshBasicMaterial({
-      color: ringAccentHex,
+      color: srgbColor(ringAccentHex),
       transparent: true,
-      opacity: 0.92
+      opacity: 0.95
     });
     const roofStrip = new THREE.Mesh(roofStripGeo, roofStripMat);
     roofStrip.position.set(0, 0.71, -0.10);
@@ -633,15 +666,15 @@
     const baseY = ringBaseElev[rk];
 
     const coreMat = new THREE.MeshStandardMaterial({
-      color: colorHex,
-      emissive: colorHex,
-      emissiveIntensity: 0.55,
-      roughness: 0.22,
-      metalness: 0.25
+      color: srgbColor(colorHex),
+      emissive: srgbColor(colorHex),
+      emissiveIntensity: 0.62,
+      roughness: 0.25,
+      metalness: 0.22
     });
 
     const glowMat = new THREE.MeshBasicMaterial({
-      color: colorHex,
+      color: srgbColor(colorHex),
       transparent: true,
       opacity: 0.16,
       depthWrite: false,
@@ -805,9 +838,9 @@
       // Target height
       rec.targetH = computeTargetHeight(p, state.heightMode);
 
-      // Target base color
-      const baseHex = computeBaseColorHex(p, state.colorMode);
-      const col = new THREE.Color(baseHex);
+      // Target base color (linear PBR + subtle per-plate micro-tone)
+      const vividCol = computePlateColor(p, state.colorMode);
+      const col = vividCol.clone();
 
       // Dimming logic for spotlight effect
       let dim = false;
@@ -818,8 +851,8 @@
       }
 
       if (dim) {
-        col.multiplyScalar(0.32);
-        rec.targetOpacity = hasFilter && !isMatch ? 0.52 : 0.78;
+        col.multiplyScalar(0.24);
+        rec.targetOpacity = hasFilter && !isMatch ? 0.50 : 0.78;
       } else {
         rec.targetOpacity = 1.0;
       }
@@ -829,31 +862,39 @@
       // Lift & emissive glow
       if (isSel) {
         rec.targetLift = 3.4;
-        rec.targetEmissive.setHex(baseHex);
-        rec.targetEmissiveInt = 0.36;
+        rec.targetEmissive.copy(vividCol);
+        rec.targetEmissiveInt = 0.42;
         rec.borderMat.color.setHex(0xfff3c4);
         rec.borderMat.opacity = 1.0;
+        rec.borderLine.visible = true;
       } else if (isHov) {
         rec.targetLift = 1.45;
-        rec.targetEmissive.setHex(baseHex);
-        rec.targetEmissiveInt = 0.22;
+        rec.targetEmissive.copy(vividCol);
+        rec.targetEmissiveInt = 0.24;
         rec.borderMat.color.setHex(0xffffff);
         rec.borderMat.opacity = 1.0;
+        rec.borderLine.visible = true;
       } else if (hasFilter && isMatch) {
         rec.targetLift = 1.25;
-        rec.targetEmissive.setHex(baseHex);
-        rec.targetEmissiveInt = 0.14;
+        rec.targetEmissive.copy(vividCol);
+        rec.targetEmissiveInt = 0.15;
         rec.borderMat.color.setHex(0xffffff);
         rec.borderMat.opacity = 0.96;
+        rec.borderLine.visible = true;
       } else {
         rec.targetLift = 0.0;
         rec.targetEmissive.setHex(0x000000);
         rec.targetEmissiveInt = 0.0;
-        rec.borderMat.color.setHex(0xffffff);
-        rec.borderMat.opacity = dim ? 0.25 : 0.85;
+        // When white borders are toggled off, keep a crisp subtle dark architectural seam so adjacent plates never blur!
+        if (state.showBorders) {
+          rec.borderMat.color.setHex(0xffffff);
+          rec.borderMat.opacity = dim ? 0.22 : 0.92;
+        } else {
+          rec.borderMat.color.setHex(0x090f1d);
+          rec.borderMat.opacity = dim ? 0.25 : 0.58;
+        }
+        rec.borderLine.visible = true;
       }
-
-      rec.borderLine.visible = state.showBorders || isSel || isHov;
 
       if (rec.labelEl) {
         rec.labelEl.classList.toggle('is-selected', isSel);
@@ -912,14 +953,15 @@
     const p = rec.data;
 
     // Update detail window contents
-    const catInfo = CATEGORY_META[p.category] || { label: '城市板块', color: '#69aef0' };
-    document.getElementById('pm-accent-bar').style.background = `linear-gradient(90deg, ${p.origColor}, #f5c869)`;
+    const catInfo = CATEGORY_META[p.category] || { label: '城市板块', color: '#2b8eff' };
+    const accentHex = catInfo.color || p.origColor;
+    document.getElementById('pm-accent-bar').style.background = `linear-gradient(90deg, ${accentHex}, #f5c869)`;
     document.getElementById('pm-name').textContent = p.name;
     document.getElementById('pm-district').textContent = p.district;
     document.getElementById('pm-ring').textContent = p.ring;
     const catEl = document.getElementById('pm-cat');
     catEl.textContent = catInfo.label;
-    catEl.style.borderColor = p.origColor;
+    catEl.style.borderColor = accentHex;
 
     document.getElementById('pm-price').textContent = p.priceRange;
     document.getElementById('pm-tier').textContent = priceTierLabel(p.priceMid);
@@ -1146,13 +1188,14 @@
       ).join('') + `<span class="leg-item" style="opacity:.65">等13区</span>`;
     } else {
       const items = [
-        ['#ef4f54', '顶豪核芯'],
-        ['#8b46c8', '老城核芯'],
-        ['#f5ce24', '成熟品质'],
-        ['#f0a3ab', '热点改善'],
-        ['#69aef0', '主流居住'],
-        ['#48db48', '生态公园'],
-        ['#a6b2c2', '外围板块']
+        ['#f03847', '顶豪核芯'],
+        ['#8b35e8', '老城核芯'],
+        ['#facc15', '成熟品质'],
+        ['#f47296', '热点改善'],
+        ['#2b8eff', '主流蓝区'],
+        ['#16c758', '生态公园'],
+        ['#948b80', '外围暖灰'],
+        ['#4b5563', '远郊深灰']
       ];
       el.innerHTML = items.map(([c, lbl]) =>
         `<span class="leg-item"><span class="leg-swatch" style="background:${c}"></span>${lbl}</span>`
@@ -1586,7 +1629,7 @@
       }
       r.curColor.lerp(r.targetColor, lerpK);
       r.topMat.color.copy(r.curColor);
-      r.sideMat.color.copy(r.curColor).multiplyScalar(0.68);
+      r.sideMat.color.copy(r.curColor).multiplyScalar(0.50);
 
       r.curEmissive.lerp(r.targetEmissive, lerpK);
       r.curEmissiveInt += (r.targetEmissiveInt - r.curEmissiveInt) * lerpK;
