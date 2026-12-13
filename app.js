@@ -572,7 +572,7 @@
     const headGlowMat = new THREE.MeshBasicMaterial({
       color: 0xffe8a3,
       transparent: true,
-      opacity: 0.20,
+      opacity: 0.32,
       depthWrite: false,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending
@@ -592,7 +592,7 @@
     const tailTrailMat = new THREE.MeshBasicMaterial({
       color: 0xff3b5c,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.42,
       depthWrite: false,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending
@@ -721,7 +721,7 @@
     if (primaryCurve && nCars > 0) {
       const totalLen = primaryCurve.getLength();
       const baseSpeed = CAR_SPEEDS[rk] || 8.0;
-      const carScale = rk === 'ring1' ? 0.96 : (rk === 'ring2' ? 1.04 : (rk === 'ring3' ? 1.16 : 1.24));
+      const carScale = rk === 'ring1' ? 1.26 : (rk === 'ring2' ? 1.38 : (rk === 'ring3' ? 1.52 : 1.65));
       for (let c = 0; c < nCars; c++) {
         const paint = CAR_PAINTS[(ringCars.length + c) % CAR_PAINTS.length];
         const carMesh = createCarMesh(paint, colorHex);
