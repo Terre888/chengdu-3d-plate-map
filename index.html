@@ -6,8 +6,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#070b15" />
-  <title>成都全域板块 3D 交互沙盘 · 2026全景拆解</title>
-  <link rel="stylesheet" href="style.css?v=20261213-landmarks4" />
+  <title>大成都全域板块 3D 交互沙盘 · 270板块全景拆解</title>
+  <link rel="stylesheet" href="style.css?v=20261213-outer5" />
 </head>
 <body>
   <!-- 3D WebGL Canvas Mount -->
@@ -35,8 +35,8 @@
         <span class="emblem-core"></span>
       </div>
       <div class="brand-text">
-        <h1>成都全域板块 3D 沙盘</h1>
-        <p>208 具名板块 · 13 大分区 · 一至六环全景拆解</p>
+        <h1>大成都全域 3D 沙盘</h1>
+        <p>208 主城 + 62 远郊外扩 · 一至六环全景</p>
       </div>
       <button id="btn-toggle-panel" class="icon-btn" title="展开/收起控制面板" aria-label="展开或收起控制面板">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
@@ -64,8 +64,9 @@
       <!-- Color Mode -->
       <section class="panel-sec">
         <div class="sec-title">着色视图</div>
-        <div class="seg-group" id="color-mode-group">
-          <button class="seg-btn active" data-mode="orig">原图色系</button>
+        <div class="seg-group seg-4" id="color-mode-group">
+          <button class="seg-btn active" data-mode="orig">原图色</button>
+          <button class="seg-btn" data-mode="distinct">相邻异色</button>
           <button class="seg-btn" data-mode="price">房价热力</button>
           <button class="seg-btn" data-mode="district">行政分区</button>
         </div>
@@ -101,8 +102,14 @@
 
       <!-- District Filter -->
       <section class="panel-sec">
-        <div class="sec-title">13 大行政分区</div>
+        <div class="sec-title">主城与近郊（13 分区）</div>
         <div class="chip-wrap" id="district-chips"></div>
+      </section>
+
+      <!-- Outer Counties & Eastern New Area Filter -->
+      <section class="panel-sec" id="outer-dist-sec">
+        <div class="sec-title">远郊三圈层 &amp; 东部新区</div>
+        <div class="chip-wrap" id="outer-district-chips"></div>
       </section>
 
       <!-- Buyer Demand Presets from Chapter 5 -->
@@ -138,20 +145,24 @@
         </div>
         <div class="toggle-grid">
           <label class="switch-label">
-            <input type="checkbox" id="chk-borders" checked />
-            <span>白色分割线</span>
+            <input type="checkbox" id="chk-outer" checked />
+            <span>远郊与东部新区</span>
           </label>
           <label class="switch-label">
-            <input type="checkbox" id="chk-ring-labels" checked />
-            <span>环路标识</span>
+            <input type="checkbox" id="chk-landmarks" checked />
+            <span>成都3D地标</span>
           </label>
           <label class="switch-label">
             <input type="checkbox" id="chk-cars" checked />
             <span>环路车流</span>
           </label>
           <label class="switch-label">
-            <input type="checkbox" id="chk-landmarks" checked />
-            <span>成都地标</span>
+            <input type="checkbox" id="chk-borders" checked />
+            <span>白色分割线</span>
+          </label>
+          <label class="switch-label">
+            <input type="checkbox" id="chk-ring-labels" checked />
+            <span>环路标识</span>
           </label>
         </div>
       </section>
@@ -257,10 +268,11 @@
   <!-- Bottom Camera Bar & Dynamic Legend -->
   <footer class="hud-bottom">
     <div class="cam-bar">
-      <button class="cam-btn active" data-cam="overview">全景鸟瞰</button>
+      <button class="cam-btn active" data-cam="greater">大成都全景</button>
+      <button class="cam-btn" data-cam="overview">主城六环</button>
       <button class="cam-btn" data-cam="core">主城核芯</button>
-      <button class="cam-btn" data-cam="south">城南高新天府</button>
-      <button class="cam-btn" data-cam="top">正视俯瞰</button>
+      <button class="cam-btn" data-cam="south">城南天府</button>
+      <button class="cam-btn" data-cam="top">俯瞰</button>
       <button class="cam-btn" id="btn-reset-cam">重置</button>
     </div>
 
@@ -301,7 +313,7 @@
 
   <script src="lib/three.min.js"></script>
   <script src="lib/OrbitControls.js"></script>
-  <script src="data/chengdu-data.js"></script>
-  <script src="app.js?v=20261213-landmarks4"></script>
+  <script src="data/chengdu-data.js?v=20261213-outer5"></script>
+  <script src="app.js?v=20261213-outer5"></script>
 </body>
 </html>

@@ -21,7 +21,7 @@
   const TIANFU_X = toWorldX(496);
   const TIANFU_Z = toWorldZ(396);
 
-  // Curated 13-district harmonious palette
+  // Curated 24-district harmonious palette (13 core + 11 outer Greater Chengdu counties/zones)
   const DISTRICT_COLORS = {
     '青羊区': '#a855f7',
     '锦江区': '#f43f5e',
@@ -35,8 +35,29 @@
     '温江区': '#22c55e',
     '郫都区': '#38bdf8',
     '新都区': '#ec4899',
-    '新津区': '#14b8a6'
+    '新津区': '#14b8a6',
+    '都江堰市': '#34d399',
+    '彭州市':   '#fb923c',
+    '青白江区': '#60a5fa',
+    '金堂县':   '#facc15',
+    '龙泉山脉': '#16a34a',
+    '东部新区': '#f472b6',
+    '简阳市':   '#a78bfa',
+    '崇州市':   '#38bdf8',
+    '大邑县':   '#fb7185',
+    '邛崃市':   '#c084fc',
+    '蒲江县':   '#4ade80'
   };
+
+  // High-contrast 6-color jewel palette for DSATUR "相邻异色" graph-coloring mode (0 adjacent conflicts!)
+  const DISTINCT_PALETTE = [
+    0xf47296, // 樱桃粉
+    0xfacc15, // 明丽金
+    0x38a2ff, // 晴空蓝
+    0x22cc73, // 翡翠绿
+    0xa85ff5, // 丁香紫
+    0xfb923c  // 暖阳橙
+  ];
 
   const CATEGORY_META = {
     luxury:     { label: '顶豪核芯', color: '#f03847' },
@@ -75,7 +96,7 @@
     return colorObj;
   }
 
-  const RING_BELT_ORDER = ['一环内', '一至二环', '二至三环', '三至四环', '四至五环', '五至六环', '六环外'];
+  const RING_BELT_ORDER = ['一环内', '一至二环', '二至三环', '三至四环', '四至五环', '五至六环', '六环外', '东部新区', '龙泉山生态带', '远郊三圈层'];
 
   // Chapter 5 buying strategy presets from the report
   const DEMAND_PRESETS = {
@@ -107,7 +128,11 @@
     '攀成钢', '金沙', '二八板块', '三圣乡', '东安湖', '怡心湖', '兴隆湖东',
     '天府生物城', '牧马山', '光华新城', '高新西区', '犀浦', '大丰', '北湖',
     '龙潭寺', '青龙湖', '大面', '航空港', '西航港', '东升', '华侨城',
-    '武侯新城南区', '新津TOD', '新都新城', '国色天香', '东区大裂谷', '雅居乐'
+    '武侯新城南区', '新津TOD', '新都新城', '国色天香', '东区大裂谷', '雅居乐',
+    // Key outer Greater Chengdu county / Eastern New Area landmarks
+    '都江堰城区', '青城山', '彭州老城', '国际铁路港', '金堂城区', '淮州新城',
+    '龙泉山', '三岔湖', '未来科技城', '空港新城', '简阳老城', '高铁新城',
+    '崇州城区', '大邑城区', '安仁', '花水湾', '邛崃城区', '平乐', '蒲江城区', '石象湖', '天府文创城'
   ]);
 
   // Price thermal colormap (0.9 -> 5.8 万/㎡)
@@ -146,13 +171,14 @@
 
   // ---- Application State ----
   const state = {
-    colorMode: 'orig',       // 'orig' | 'price' | 'district'
+    colorMode: 'orig',       // 'orig' | 'distinct' | 'price' | 'district'
     heightMode: 'balanced',  // 'balanced' | 'price' | 'flat'
     labelMode: 'smart',      // 'smart' | 'all' | 'off'
     showBorders: true,
     showRingLabels: true,
     showCars: true,
     showLandmarks: true,
+    showOuter: true,
     ringVisible: { ring1: true, ring2: true, ring3: true, ring4: true, ring5: true, ring6: true },
     hoveredId: null,
     selectedId: null,
@@ -163,10 +189,25 @@
   // ---- Three.js Scene Setup ----
   const isMobile = () => window.innerWidth <= 768;
 
+  function getGreaterPose() {
+    const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+    if (isMobile()) {
+      const scaleDist = Math.max(1.0, 1.05 / Math.max(aspect, 0.42));
+      return {
+        pos: new THREE.Vector3(-4, 245 * scaleDist, 195 * scaleDist),
+        target: new THREE.Vector3(-8, 0, 18)
+      };
+    }
+    return {
+      pos: new THREE.Vector3(-18, 255, 228),
+      target: new THREE.Vector3(-32, 0, 18)
+    };
+  }
+
   function getOverviewPose() {
     const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
     if (isMobile()) {
-      // Portrait phone: center map symmetrically and pull back cleanly so all 6 rings & outer plates fit width-wise
+      // Portrait phone: center core 6 rings symmetrically
       const scaleDist = Math.max(1.0, 0.96 / Math.max(aspect, 0.42));
       return {
         pos: new THREE.Vector3(0, 148 * scaleDist, 118 * scaleDist),
@@ -181,10 +222,10 @@
 
   const wrap = document.getElementById('canvas-wrap');
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x070c18, 0.0019);
+  scene.fog = new THREE.FogExp2(0x070c18, 0.00105);
 
-  const initPose = getOverviewPose();
-  const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.5, 1100);
+  const initPose = getGreaterPose();
+  const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.5, 1900);
   camera.position.copy(initPose.pos);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -204,7 +245,7 @@
   controls.maxPolarAngle = Math.PI * 0.465;
   controls.minPolarAngle = 0.04;
   controls.minDistance = 18;
-  controls.maxDistance = 420;
+  controls.maxDistance = 680;
   controls.panSpeed = 0.9;
   controls.rotateSpeed = 0.68;
   controls.zoomSpeed = 1.05;
@@ -244,13 +285,13 @@
   scene.add(hemiLight);
 
   const keyLight = new THREE.DirectionalLight(0xfff5e6, 1.38);
-  keyLight.position.set(-55, 130, 82);
+  keyLight.position.set(-75, 185, 115);
   keyLight.castShadow = true;
   const shadowRes = isMobile() ? 1024 : 2048;
   keyLight.shadow.mapSize.set(shadowRes, shadowRes);
-  keyLight.shadow.camera.near = 20;
-  keyLight.shadow.camera.far = 320;
-  const sc = 96;
+  keyLight.shadow.camera.near = 25;
+  keyLight.shadow.camera.far = 520;
+  const sc = 195;
   keyLight.shadow.camera.left = -sc;
   keyLight.shadow.camera.right = sc;
   keyLight.shadow.camera.top = sc;
@@ -259,7 +300,7 @@
   scene.add(keyLight);
 
   const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.52);
-  rimLight.position.set(85, 58, -88);
+  rimLight.position.set(125, 88, -128);
   scene.add(rimLight);
 
   const coreGlow = new THREE.PointLight(0xfbbf24, 0.48, 85, 1.5);
@@ -270,7 +311,7 @@
   const plinthGroup = new THREE.Group();
   scene.add(plinthGroup);
 
-  const groundGeo = new THREE.CircleGeometry(155, 96);
+  const groundGeo = new THREE.CircleGeometry(330, 128);
   const groundMat = new THREE.MeshStandardMaterial({
     color: srgbColor(0x0b1222),
     roughness: 0.90,
@@ -283,19 +324,19 @@
   plinthGroup.add(groundMesh);
 
   // Subtle architectural grid
-  const gridHelper = new THREE.GridHelper(240, 40, 0x1e2d4a, 0x121d33);
+  const gridHelper = new THREE.GridHelper(540, 64, 0x1e2d4a, 0x121d33);
   gridHelper.position.y = -0.12;
-  gridHelper.material.opacity = 0.52;
+  gridHelper.material.opacity = 0.48;
   gridHelper.material.transparent = true;
   plinthGroup.add(gridHelper);
 
   // Concentric architectural compass rings centered at Tianfu Square
-  [24, 48, 74, 102].forEach((rad, idx) => {
-    const rGeo = new THREE.RingGeometry(rad - 0.14, rad + 0.14, 128);
+  [24, 48, 74, 112, 168, 232].forEach((rad, idx) => {
+    const rGeo = new THREE.RingGeometry(rad - 0.16, rad + 0.16, 128);
     const rMat = new THREE.MeshBasicMaterial({
       color: idx === 0 ? 0xf5c869 : 0x38bdf8,
       transparent: true,
-      opacity: idx === 0 ? 0.16 : 0.08,
+      opacity: idx === 0 ? 0.16 : 0.065,
       side: THREE.DoubleSide
     });
     const rMesh = new THREE.Mesh(rGeo, rMat);
@@ -351,6 +392,10 @@
   }
 
   function computeBaseColorHex(p, cMode) {
+    if (cMode === 'distinct') {
+      const idx = (typeof p.graphColor === 'number' ? p.graphColor : (p.id % DISTINCT_PALETTE.length));
+      return DISTINCT_PALETTE[idx % DISTINCT_PALETTE.length];
+    }
     if (cMode === 'price') return priceToHex(p.priceMid);
     if (cMode === 'district') {
       const hexStr = DISTRICT_COLORS[p.district] || '#2b8eff';
@@ -364,8 +409,8 @@
   function computePlateColor(p, cMode) {
     const baseHex = computeBaseColorHex(p, cMode);
     const col = srgbColor(baseHex);
-    // Subtle mosaic differentiation so adjacent same-category plates (e.g. blue-next-to-blue) read crisply
-    const microStrength = cMode === 'orig' ? 1.0 : (cMode === 'district' ? 0.85 : 0.35);
+    // Subtle mosaic differentiation so adjacent same-category plates read crisply
+    const microStrength = cMode === 'orig' ? 1.0 : (cMode === 'district' ? 0.85 : (cMode === 'distinct' ? 0.25 : 0.35));
     return applyPlateMicroTone(col, p.id, microStrength);
   }
 
@@ -1010,6 +1055,150 @@
         }
       };
     }, 2.9, 0, 0);
+
+    // 14. 青城山（都江堰远郊）— 青翠层叠道教名山 + 山顶古亭
+    attachLandmark('青城山', () => {
+      const g = new THREE.Group();
+      const mJade = new THREE.MeshStandardMaterial({ color: srgbColor(0x15803d), emissive: srgbColor(0x064e3b), emissiveIntensity: 0.18, roughness: 0.65 });
+      const mPeak = new THREE.MeshStandardMaterial({ color: srgbColor(0x22c55e), roughness: 0.6 });
+      const p1 = new THREE.Mesh(new THREE.ConeGeometry(2.6, 4.4, 7), mJade);
+      p1.position.set(0, 2.2, 0); p1.castShadow = true;
+      const p2 = new THREE.Mesh(new THREE.ConeGeometry(1.9, 3.1, 6), mPeak);
+      p2.position.set(-1.7, 1.55, 0.7);
+      const p3 = new THREE.Mesh(new THREE.ConeGeometry(1.7, 2.7, 6), mPeak);
+      p3.position.set(1.6, 1.35, -0.5);
+      // Daoist pavilion perched near summit
+      const pavBody = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.65, 6), mRedWall);
+      pavBody.position.set(0, 4.55, 0);
+      const pavRoof = new THREE.Mesh(new THREE.ConeGeometry(0.76, 0.55, 6), mGold);
+      pavRoof.position.set(0, 5.12, 0);
+      // Soft floating mountain cloud halo
+      const cloud = new THREE.Mesh(
+        new THREE.TorusGeometry(2.15, 0.18, 8, 24),
+        new THREE.MeshBasicMaterial({ color: srgbColor(0xf8fafc), transparent: true, opacity: 0.42 })
+      );
+      cloud.rotation.x = Math.PI / 2;
+      cloud.position.y = 2.65;
+      g.add(p1, p2, p3, pavBody, pavRoof, cloud);
+      return {
+        group: g,
+        animate: (t) => {
+          cloud.rotation.z = t * 0.25;
+          cloud.position.y = 2.65 + Math.sin(t * 1.4) * 0.18;
+        }
+      };
+    }, 5.8, 0, 0);
+
+    // 15. 龙泉山（龙泉山脉）— 连绵森林山脊 + 丹景台「城市之眼」
+    attachLandmark('龙泉山', () => {
+      const g = new THREE.Group();
+      const mRidge = new THREE.MeshStandardMaterial({ color: srgbColor(0x16a34a), emissive: srgbColor(0x14532d), emissiveIntensity: 0.16, roughness: 0.68 });
+      const mRidge2 = new THREE.MeshStandardMaterial({ color: srgbColor(0x4ade80), roughness: 0.62 });
+      const peaks = [[0, 3.6, 0, 2.8], [-2.2, 2.6, 1.8, 2.1], [2.1, 2.8, -1.6, 2.2], [-0.8, 2.2, -2.4, 1.8]];
+      peaks.forEach(([px, ph, pz, pr], idx) => {
+        const m = new THREE.Mesh(new THREE.ConeGeometry(pr, ph, 7), idx % 2 === 0 ? mRidge : mRidge2);
+        m.position.set(px, ph * 0.5, pz);
+        m.castShadow = true;
+        g.add(m);
+      });
+      // Iconic glowing golden "城市之眼" circular observatory ring atop main peak
+      const eye = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.16, 10, 28), mGold);
+      eye.rotation.x = Math.PI / 2;
+      eye.position.set(0, 3.85, 0);
+      g.add(eye);
+      return {
+        group: g,
+        animate: (t) => {
+          eye.rotation.z = t * 0.4;
+          eye.position.y = 3.85 + Math.sin(t * 1.8) * 0.10;
+        }
+      };
+    }, 4.8, 0, 0);
+
+    // 16. 三岔湖（东部新区）— 百岛翠湖 + 热带棕榈生态岛
+    attachLandmark('三岔湖', () => {
+      const g = new THREE.Group();
+      const water = new THREE.Mesh(
+        new THREE.CircleGeometry(3.2, 32),
+        new THREE.MeshBasicMaterial({ color: srgbColor(0x0ea5e9), transparent: true, opacity: 0.62, side: THREE.DoubleSide })
+      );
+      water.rotation.x = -Math.PI / 2;
+      water.position.y = 0.06;
+      const island = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.95, 0.42, 18), mThatch);
+      island.position.y = 0.22;
+      g.add(water, island);
+      const palms = [];
+      [[-0.45, 0.25, 2.1, 0.18], [0.55, -0.35, 2.5, -0.15], [0.1, 0.65, 1.85, 0.24]].forEach(([tx, tz, th, tilt]) => {
+        const pg = new THREE.Group();
+        pg.position.set(tx, 0.38, tz);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, th, 7), mThatch);
+        trunk.position.y = th * 0.5;
+        trunk.rotation.z = tilt;
+        pg.add(trunk);
+        for (let f = 0; f < 5; f++) {
+          const frond = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.15, 5), mBamboo);
+          const ang = (f / 5) * Math.PI * 2;
+          frond.position.set(Math.sin(ang) * 0.42 - tilt * th * 0.5, th, Math.cos(ang) * 0.42);
+          frond.rotation.z = -Math.sin(ang) * 1.05;
+          frond.rotation.x = Math.cos(ang) * 1.05;
+          pg.add(frond);
+        }
+        g.add(pg);
+        palms.push(pg);
+      });
+      return {
+        group: g,
+        animate: (t) => {
+          palms.forEach((p, idx) => { p.rotation.z = Math.sin(t * 1.9 + idx) * 0.05; });
+        }
+      };
+    }, 3.6, 0, 0);
+
+    // 17. 空港新城（东部新区）— 天府国际机场太阳神鸟双航站楼 + 盘旋大客机
+    attachLandmark('空港新城', () => {
+      const g = new THREE.Group();
+      // Twin curved Sun-Bird T1 & T2 terminals
+      [-1.35, 1.35].forEach((tx, idx) => {
+        const term = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.24, 10, 20, Math.PI * 1.15), mPearl);
+        term.rotation.x = Math.PI / 2;
+        term.rotation.z = idx === 0 ? 0.4 : Math.PI + 0.4;
+        term.position.set(tx, 0.35, 0);
+        term.castShadow = true;
+        g.add(term);
+      });
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.14, 2.2, 10), mGold);
+      tower.position.set(0, 1.1, 0);
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.26, 0.35, 12), mCyanGlow);
+      pod.position.set(0, 2.25, 0);
+      g.add(tower, pod);
+
+      // Orbiting wide-body jetliner over Tianfu International Airport
+      const pivot = new THREE.Group();
+      pivot.position.set(0, 3.6, 0);
+      const jet = new THREE.Group();
+      const fus = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.15, 2.55, 10), mWhiteFur);
+      fus.rotation.x = Math.PI / 2;
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.50, 10), mWhiteFur);
+      nose.rotation.x = Math.PI / 2; nose.position.z = 1.52;
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.07, 0.58), mSilver);
+      wing.position.set(0, -0.02, 0.14);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.06, 0.30), mSilver);
+      tail.position.set(0, 0.04, -1.02);
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.58, 0.42), mGold);
+      fin.position.set(0, 0.32, -1.02);
+      jet.add(fus, nose, wing, tail, fin);
+      jet.position.set(2.35, 0, 0);
+      jet.rotation.z = 0.24;
+      pivot.add(jet);
+      g.add(pivot);
+      return {
+        group: g,
+        animate: (t) => {
+          pivot.rotation.y = t * 0.62;
+          pivot.position.y = 3.6 + Math.sin(t * 1.6) * 0.28;
+        }
+      };
+    }, 4.6, 0, 0);
   })();
 
   // ---- Selection Beacon (Pulsing Ring + Soft Vertical Light Beam) ----
@@ -1368,6 +1557,17 @@
 
     plateRecords.forEach((rec) => {
       const p = rec.data;
+      const isOuter = p.layer === 'outer';
+      const visible = !isOuter || state.showOuter;
+      rec.group.visible = visible;
+      if (rec.landmarkGroup) {
+        rec.landmarkGroup.visible = visible && state.showLandmarks;
+      }
+      if (!visible) {
+        if (rec.labelEl) rec.labelEl.style.display = 'none';
+        return;
+      }
+
       const isSel = rec.data.id === state.selectedId;
       const isHov = rec.data.id === state.hoveredId;
       const isMatch = hasFilter ? state.filter.matchFn(p) : true;
@@ -1459,7 +1659,10 @@
       b.classList.toggle('active', b.dataset.cam === preset);
     });
     const mob = isMobile();
-    if (preset === 'overview') {
+    if (preset === 'greater') {
+      const gr = getGreaterPose();
+      flyCameraTo(gr.pos, gr.target, 780);
+    } else if (preset === 'overview') {
       const ov = getOverviewPose();
       flyCameraTo(ov.pos, ov.target, 760);
     } else if (preset === 'core') {
@@ -1472,10 +1675,11 @@
     } else if (preset === 'top') {
       if (mob) {
         const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
-        const h = Math.max(210, 175 / Math.max(aspect, 0.45));
-        flyCameraTo(new THREE.Vector3(0, h, 8), new THREE.Vector3(0, 0, 6), 760);
+        const h = (state.showOuter ? 330 : 210) / Math.max(aspect, 0.45) * 0.65;
+        flyCameraTo(new THREE.Vector3(0, Math.max(210, h), 14), new THREE.Vector3(0, 0, 14), 760);
       } else {
-        flyCameraTo(new THREE.Vector3(-12, 198, 12), new THREE.Vector3(-12, 0, 6), 760);
+        const h = state.showOuter ? 345 : 198;
+        flyCameraTo(new THREE.Vector3(-24, h, 24), new THREE.Vector3(-24, 0, 14), 760);
       }
     }
   }
@@ -1486,6 +1690,12 @@
   function selectPlate(plateId, shouldFly) {
     const rec = plateById.get(plateId);
     if (!rec) return;
+    if (rec.data.layer === 'outer' && !state.showOuter) {
+      state.showOuter = true;
+      const chkOuter = document.getElementById('chk-outer');
+      if (chkOuter) chkOuter.checked = true;
+      if (outerDistSec) outerDistSec.style.display = '';
+    }
     state.selectedId = plateId;
     const p = rec.data;
 
@@ -1568,7 +1778,7 @@
   function applyFilter(filterObj) {
     state.filter = filterObj;
     // Sync chip active states
-    document.querySelectorAll('#district-chips .chip').forEach((c) => {
+    document.querySelectorAll('#district-chips .chip, #outer-district-chips .chip').forEach((c) => {
       c.classList.toggle('active', filterObj && filterObj.type === 'district' && filterObj.key === c.dataset.dist);
     });
     document.querySelectorAll('#ring-belt-chips .chip').forEach((c) => {
@@ -1660,29 +1870,42 @@
     beltWrap.appendChild(btn);
   });
 
-  // 3. 13 District Filter Chips
+  // 3. District Filter Chips (split cleanly into Core 13 Districts & Outer 11 Counties/Zones)
   const distWrap = document.getElementById('district-chips');
+  const outerDistWrap = document.getElementById('outer-district-chips');
+  const outerDistSec = document.getElementById('outer-dist-sec');
+
   Object.values(DATA.districts).forEach((d) => {
     const btn = document.createElement('button');
     btn.className = 'chip';
     btn.dataset.dist = d.name;
-    const sw = DISTRICT_COLORS[d.name] || '#69aef0';
-    btn.innerHTML = `<span class="c-swatch" style="background:${sw}"></span><span>${d.name}</span><span class="c-num">${d.plate_count}</span>`;
+    const sw = DISTRICT_COLORS[d.name] || '#2b8eff';
+    const cnt = d.layer === 'outer' ? d.plate_count : (d.core_count || d.plate_count);
+    btn.innerHTML = `<span class="c-swatch" style="background:${sw}"></span><span>${d.name}</span><span class="c-num">${cnt}</span>`;
     btn.addEventListener('click', () => {
+      if (d.layer === 'outer' && !state.showOuter) {
+        state.showOuter = true;
+        const chkOuter = document.getElementById('chk-outer');
+        if (chkOuter) chkOuter.checked = true;
+      }
       if (state.filter && state.filter.type === 'district' && state.filter.key === d.name) {
         applyFilter(null);
       } else {
         applyFilter({
           type: 'district',
           key: d.name,
-          badge: '行政分区',
+          badge: d.layer === 'outer' ? '远郊外扩' : '行政分区',
           title: `${d.name} · ${d.tagline}`,
           desc: d.summary,
           matchFn: (p) => p.district === d.name
         });
       }
     });
-    distWrap.appendChild(btn);
+    if (d.layer === 'outer' && outerDistWrap) {
+      outerDistWrap.appendChild(btn);
+    } else {
+      distWrap.appendChild(btn);
+    }
   });
 
   // 4. Demand Presets
@@ -1709,10 +1932,22 @@
   document.getElementById('btn-clear-filter').addEventListener('click', () => applyFilter(null));
   document.getElementById('fb-close').addEventListener('click', () => applyFilter(null));
 
+  // Sync chip active states across BOTH core & outer district panels
+  function syncFilterChips(filterObj) {
+    document.querySelectorAll('#district-chips .chip, #outer-district-chips .chip').forEach((c) => {
+      c.classList.toggle('active', filterObj && filterObj.type === 'district' && filterObj.key === c.dataset.dist);
+    });
+  }
+
   // 5. Color Mode & Height Mode & Label Mode
   function renderLegend() {
     const el = document.getElementById('legend-card');
-    if (state.colorMode === 'price') {
+    if (state.colorMode === 'distinct') {
+      el.innerHTML = `
+        <span class="leg-item"><strong>相邻异色图染色</strong></span>
+        <span class="leg-item"><span class="leg-swatch" style="background:#f47296"></span><span class="leg-swatch" style="background:#facc15"></span><span class="leg-swatch" style="background:#38a2ff"></span><span class="leg-swatch" style="background:#22cc73"></span><span class="leg-swatch" style="background:#a85ff5"></span><span class="leg-swatch" style="background:#fb923c"></span> 270板块零邻接撞色</span>
+      `;
+    } else if (state.colorMode === 'price') {
       el.innerHTML = `
         <span class="leg-item"><strong>参考均价</strong></span>
         <span class="leg-item">0.8万/㎡</span>
@@ -1793,7 +2028,21 @@
   if (chkLandmarks) {
     chkLandmarks.addEventListener('change', (e) => {
       state.showLandmarks = e.target.checked;
-      allLandmarkGroups.forEach((lg) => { lg.visible = state.showLandmarks; });
+      refreshVisualTargets();
+    });
+  }
+
+  const chkOuter = document.getElementById('chk-outer');
+  if (chkOuter) {
+    chkOuter.addEventListener('change', (e) => {
+      state.showOuter = e.target.checked;
+      if (outerDistSec) outerDistSec.style.display = state.showOuter ? '' : 'none';
+      if (!state.showOuter && state.selectedId !== null) {
+        const cur = plateById.get(state.selectedId);
+        if (cur && cur.data.layer === 'outer') clearSelection();
+      }
+      refreshVisualTargets();
+      setCameraPreset(state.showOuter ? 'greater' : 'overview');
     });
   }
 
@@ -1810,7 +2059,7 @@
   document.getElementById('btn-reset-cam').addEventListener('click', () => {
     clearSelection();
     applyFilter(null);
-    setCameraPreset('overview');
+    setCameraPreset(state.showOuter ? 'greater' : 'overview');
   });
 
   // Modal buttons
@@ -1941,7 +2190,12 @@
     mouseNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(mouseNDC, camera);
     const hits = raycaster.intersectObjects(pickMeshes, false);
-    return hits.length > 0 ? hits[0].object.userData.plateId : null;
+    for (let i = 0; i < hits.length; i++) {
+      const pid = hits[i].object.userData.plateId;
+      const rec = plateById.get(pid);
+      if (rec && rec.group.visible) return pid;
+    }
+    return null;
   }
 
   renderer.domElement.addEventListener('pointermove', (e) => {
@@ -2072,6 +2326,10 @@
     for (let i = 0; i < plateRecords.length; i++) {
       const rec = plateRecords[i];
       const p = rec.data;
+      if (!rec.group.visible) {
+        rec.labelEl.style.display = 'none';
+        continue;
+      }
       const isSel = p.id === state.selectedId;
       const isHov = p.id === state.hoveredId;
       const isMatch = state.filter ? state.filter.matchFn(p) : false;
