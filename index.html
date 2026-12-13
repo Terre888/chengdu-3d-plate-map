@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#070b15" />
+  <title>成都全域板块 3D 交互沙盘 · 2026全景拆解</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 3D WebGL Canvas Mount -->
+  <div id="canvas-wrap"></div>
+
+  <!-- Screen-projected Smart 3D Plate & Ring Labels Layer -->
+  <div id="labels-layer" aria-hidden="true"></div>
+
+  <!-- Hover Floating Tooltip -->
+  <div id="hover-tooltip" class="hover-tooltip hidden">
+    <div class="tt-top">
+      <span class="tt-name" id="tt-name"></span>
+      <span class="tt-price" id="tt-price"></span>
+    </div>
+    <div class="tt-meta" id="tt-meta"></div>
+    <div class="tt-pos" id="tt-pos"></div>
+  </div>
+
+  <!-- Top-Left Brand Header & Search -->
+  <header class="hud-header">
+    <div class="brand-card">
+      <div class="brand-emblem" aria-hidden="true">
+        <span class="emblem-ring r1"></span>
+        <span class="emblem-ring r2"></span>
+        <span class="emblem-core"></span>
+      </div>
+      <div class="brand-text">
+        <h1>成都全域板块 3D 沙盘</h1>
+        <p>208 具名板块 · 13 大分区 · 一至六环全景拆解</p>
+      </div>
+      <button id="btn-toggle-panel" class="icon-btn" title="展开/收起控制面板" aria-label="展开或收起控制面板">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 6h16M4 12h10M4 18h14" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="search-box">
+      <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5" stroke-linecap="round"/>
+      </svg>
+      <input id="search-input" type="text" placeholder="搜索板块或楼盘（如：金融城、麓湖、二八）" autocomplete="off" />
+      <button id="search-clear" class="search-clear hidden" title="清除搜索">×</button>
+      <div id="search-results" class="search-results hidden"></div>
+    </div>
+  </header>
+
+  <!-- Mobile Drawer Backdrop -->
+  <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+
+  <!-- Left Collapsible Control Drawer -->
+  <aside id="control-panel" class="control-panel">
+    <div class="panel-scroll">
+      <!-- Color Mode -->
+      <section class="panel-sec">
+        <div class="sec-title">着色视图</div>
+        <div class="seg-group" id="color-mode-group">
+          <button class="seg-btn active" data-mode="orig">原图色系</button>
+          <button class="seg-btn" data-mode="price">房价热力</button>
+          <button class="seg-btn" data-mode="district">行政分区</button>
+        </div>
+      </section>
+
+      <!-- Height Mode -->
+      <section class="panel-sec">
+        <div class="sec-title">立体高程</div>
+        <div class="seg-group" id="height-mode-group">
+          <button class="seg-btn active" data-hmode="balanced">均衡沙盘</button>
+          <button class="seg-btn" data-hmode="price">房价柱状</button>
+          <button class="seg-btn" data-hmode="flat">扁平视图</button>
+        </div>
+      </section>
+
+      <!-- 6 Ring Roads -->
+      <section class="panel-sec">
+        <div class="sec-head">
+          <span class="sec-title">彩色环路（由内向外）</span>
+          <button id="btn-all-rings" class="link-btn">全部显隐</button>
+        </div>
+        <div class="ring-grid" id="ring-toggles"></div>
+      </section>
+
+      <!-- Ring Belt Filter -->
+      <section class="panel-sec">
+        <div class="sec-head">
+          <span class="sec-title">按环线圈层高亮</span>
+          <button id="btn-clear-filter" class="link-btn hidden">清除筛选</button>
+        </div>
+        <div class="chip-wrap" id="ring-belt-chips"></div>
+      </section>
+
+      <!-- District Filter -->
+      <section class="panel-sec">
+        <div class="sec-title">13 大行政分区</div>
+        <div class="chip-wrap" id="district-chips"></div>
+      </section>
+
+      <!-- Buyer Demand Presets from Chapter 5 -->
+      <section class="panel-sec">
+        <div class="sec-title">报告选房推荐快筛</div>
+        <div class="preset-grid" id="demand-presets">
+          <button class="preset-btn" data-preset="gangxu">
+            <span class="p-name">刚需上车</span>
+            <span class="p-sub">100–150万</span>
+          </button>
+          <button class="preset-btn" data-preset="ganggai">
+            <span class="p-name">刚改首置</span>
+            <span class="p-sub">150–250万</span>
+          </button>
+          <button class="preset-btn" data-preset="gaishan">
+            <span class="p-name">改善置换</span>
+            <span class="p-sub">250万+</span>
+          </button>
+          <button class="preset-btn" data-preset="yanglao">
+            <span class="p-name">生态低密</span>
+            <span class="p-sub">养老/公园</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Display Options -->
+      <section class="panel-sec">
+        <div class="sec-title">显示选项</div>
+        <div class="seg-group" id="label-mode-group">
+          <button class="seg-btn active" data-lmode="smart">智能标注</button>
+          <button class="seg-btn" data-lmode="all">全部标注</button>
+          <button class="seg-btn" data-lmode="off">隐藏标注</button>
+        </div>
+        <div class="toggle-row">
+          <label class="switch-label">
+            <input type="checkbox" id="chk-borders" checked />
+            <span>白色板块分割线</span>
+          </label>
+          <label class="switch-label">
+            <input type="checkbox" id="chk-ring-labels" checked />
+            <span>环路标识牌</span>
+          </label>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Active Filter / District Macro Banner (Top Center) -->
+  <div id="filter-banner" class="filter-banner hidden">
+    <div class="fb-main">
+      <span class="fb-badge" id="fb-badge"></span>
+      <span class="fb-title" id="fb-title"></span>
+      <span class="fb-count" id="fb-count"></span>
+    </div>
+    <p class="fb-desc" id="fb-desc"></p>
+    <button id="fb-close" class="fb-close" title="退出筛选">×</button>
+  </div>
+
+  <!-- Right Floating Plate Detail Card (Popup Window on Plate Click / Bottom Sheet on Mobile) -->
+  <aside id="plate-modal" class="plate-modal hidden" role="dialog" aria-label="板块详细信息">
+    <div class="pm-accent-bar" id="pm-accent-bar"></div>
+    <div class="pm-sheet-handle" id="pm-sheet-handle" aria-hidden="true"><span></span></div>
+    <div class="pm-header">
+      <div class="pm-title-group">
+        <div class="pm-badges">
+          <span class="badge badge-dist" id="pm-district"></span>
+          <span class="badge badge-ring" id="pm-ring"></span>
+          <span class="badge badge-cat" id="pm-cat"></span>
+        </div>
+        <h2 id="pm-name"></h2>
+      </div>
+      <button id="pm-close" class="pm-close" title="关闭窗口 (ESC)">×</button>
+    </div>
+
+    <div class="pm-body">
+      <!-- Price Hero Strip -->
+      <div class="pm-price-card">
+        <div class="pm-price-top">
+          <div>
+            <div class="pm-label">报告参考价格带</div>
+            <div class="pm-price-val"><span id="pm-price"></span><small>万/㎡</small></div>
+          </div>
+          <div class="pm-rank-box">
+            <div class="pm-label">全域价位梯队</div>
+            <div class="pm-tier-text" id="pm-tier"></div>
+          </div>
+        </div>
+        <div class="price-meter">
+          <div class="pm-bar-track">
+            <div class="pm-bar-fill" id="pm-bar-fill"></div>
+            <div class="pm-bar-marker" id="pm-bar-city" title="2026年12月全市新房参考均价 1.66万/㎡"></div>
+          </div>
+          <div class="pm-bar-labels">
+            <span>0.8万</span>
+            <span>全市新房均价 1.66万</span>
+            <span>7.0万</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Positioning -->
+      <div class="pm-block">
+        <div class="pm-sec-label"><span class="dot dot-gold"></span>定位与底子</div>
+        <p class="pm-positioning" id="pm-positioning"></p>
+      </div>
+
+      <!-- Representative Projects -->
+      <div class="pm-block">
+        <div class="pm-sec-label"><span class="dot dot-sky"></span>代表楼盘（示例）</div>
+        <div class="project-tags" id="pm-projects"></div>
+      </div>
+
+      <!-- Pros & Cons -->
+      <div class="pm-dual">
+        <div class="pm-card-pro">
+          <div class="pm-card-title">主要优势</div>
+          <p id="pm-pros"></p>
+        </div>
+        <div class="pm-card-con">
+          <div class="pm-card-title">短板与风险</div>
+          <p id="pm-cons"></p>
+        </div>
+      </div>
+
+      <!-- Target Audience -->
+      <div class="pm-block pm-audience-box">
+        <div class="pm-sec-label"><span class="dot dot-violet"></span>适合人群</div>
+        <p id="pm-audience"></p>
+      </div>
+
+      <!-- District Macro Context -->
+      <details class="pm-dist-details">
+        <summary>所属分区宏观底色：<span id="pm-dist-tagline"></span></summary>
+        <p id="pm-dist-summary"></p>
+      </details>
+    </div>
+
+    <div class="pm-footer">
+      <button id="pm-btn-focus" class="pm-action-btn primary">拉近聚焦</button>
+      <button id="pm-btn-samedist" class="pm-action-btn">高亮同区板块</button>
+    </div>
+  </aside>
+
+  <!-- Bottom Camera Bar & Dynamic Legend -->
+  <footer class="hud-bottom">
+    <div class="cam-bar">
+      <button class="cam-btn active" data-cam="overview">全景鸟瞰</button>
+      <button class="cam-btn" data-cam="core">主城核芯</button>
+      <button class="cam-btn" data-cam="south">城南高新天府</button>
+      <button class="cam-btn" data-cam="top">正视俯瞰</button>
+      <button class="cam-btn" id="btn-reset-cam">重置</button>
+    </div>
+
+    <div class="legend-card" id="legend-card"></div>
+
+    <button id="btn-report-brief" class="brief-btn">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M4 5a2 2 0 012-2h9l5 5v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5z"/><path d="M14 3v5h5M8 13h8M8 17h6" stroke-linecap="round"/>
+      </svg>
+      <span>2026 成都楼市总览</span>
+    </button>
+  </footer>
+
+  <!-- Full Market Overview Report Modal -->
+  <div id="report-modal" class="report-modal-backdrop hidden">
+    <div class="report-modal">
+      <div class="rm-header">
+        <div>
+          <h2>2026 成都全域板块分析报告 · 核心拆解</h2>
+          <p>基于公开行情、城市规划与板块观点综合整理（2026年12月 · 208个具名板块）</p>
+        </div>
+        <button id="rm-close" class="pm-close">×</button>
+      </div>
+      <div class="rm-tabs">
+        <button class="rm-tab active" data-rtab="market">大盘与分化</button>
+        <button class="rm-tab" data-rtab="framework">选房框架</button>
+        <button class="rm-tab" data-rtab="advice">分需求建议</button>
+        <button class="rm-tab" data-rtab="risk">风险与口径</button>
+      </div>
+      <div class="rm-content" id="rm-content"></div>
+    </div>
+  </div>
+
+  <!-- Subtle Onboard Hint -->
+  <div class="nav-hint" id="nav-hint">
+    左键拖拽旋转 · 右键平移 · 滚轮缩放 · 点击任意板块查看详析
+  </div>
+
+  <script src="lib/three.min.js"></script>
+  <script src="lib/OrbitControls.js"></script>
+  <script src="data/chengdu-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
