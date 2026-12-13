@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#070b15" />
   <title>成都全域板块 3D 交互沙盘 · 2026全景拆解</title>
-  <link rel="stylesheet" href="style.css?v=20261213-color3" />
+  <link rel="stylesheet" href="style.css?v=20261213-landmarks4" />
 </head>
 <body>
   <!-- 3D WebGL Canvas Mount -->
@@ -136,7 +136,7 @@
           <button class="seg-btn" data-lmode="all">全部标注</button>
           <button class="seg-btn" data-lmode="off">隐藏标注</button>
         </div>
-        <div class="toggle-row">
+        <div class="toggle-grid">
           <label class="switch-label">
             <input type="checkbox" id="chk-borders" checked />
             <span>白色分割线</span>
@@ -148,6 +148,10 @@
           <label class="switch-label">
             <input type="checkbox" id="chk-cars" checked />
             <span>环路车流</span>
+          </label>
+          <label class="switch-label">
+            <input type="checkbox" id="chk-landmarks" checked />
+            <span>成都地标</span>
           </label>
         </div>
       </section>
@@ -298,6 +302,6 @@
   <script src="lib/three.min.js"></script>
   <script src="lib/OrbitControls.js"></script>
   <script src="data/chengdu-data.js"></script>
-  <script src="app.js?v=20261213-color3"></script>
+  <script src="app.js?v=20261213-landmarks4"></script>
 </body>
 </html>

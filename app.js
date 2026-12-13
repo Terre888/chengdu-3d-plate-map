@@ -152,6 +152,7 @@
     showBorders: true,
     showRingLabels: true,
     showCars: true,
+    showLandmarks: true,
     ringVisible: { ring1: true, ring2: true, ring3: true, ring4: true, ring5: true, ring6: true },
     hoveredId: null,
     selectedId: null,
@@ -467,6 +468,8 @@
       targetEmissiveInt: 0,
       curOpacity: 1.0,
       targetOpacity: 1.0,
+      landmarkGroup: null,
+      landmarkLabelLift: 0,
       labelEl: null
     };
 
@@ -474,6 +477,540 @@
     plateById.set(p.id, rec);
     plateByName.set(p.name, rec);
   });
+
+  // ---- Build 13 Iconic Animated 3D Chengdu Micro-Landmarks ----
+  const landmarkAnimators = [];
+  const allLandmarkGroups = [];
+
+  (function buildChengduLandmarks() {
+    // Reusable rich PBR landmark materials
+    const mGold = new THREE.MeshStandardMaterial({ color: srgbColor(0xfbbf24), emissive: srgbColor(0xd97706), emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.72 });
+    const mPearl = new THREE.MeshStandardMaterial({ color: srgbColor(0xf8fafc), emissive: srgbColor(0xe2e8f0), emissiveIntensity: 0.12, roughness: 0.32, metalness: 0.25 });
+    const mDarkGlass = new THREE.MeshStandardMaterial({ color: srgbColor(0x1e3a5f), emissive: srgbColor(0x0ea5e9), emissiveIntensity: 0.18, roughness: 0.18, metalness: 0.78 });
+    const mCyanGlow = new THREE.MeshBasicMaterial({ color: srgbColor(0x38bdf8) });
+    const mWarmGlow = new THREE.MeshBasicMaterial({ color: srgbColor(0xfef08a) });
+    const mRedWall = new THREE.MeshStandardMaterial({ color: srgbColor(0xdc2626), emissive: srgbColor(0x991b1b), emissiveIntensity: 0.2, roughness: 0.52, metalness: 0.1 });
+    const mDarkRoof = new THREE.MeshStandardMaterial({ color: srgbColor(0x334155), roughness: 0.55, metalness: 0.28 });
+    const mThatch = new THREE.MeshStandardMaterial({ color: srgbColor(0xd4a359), roughness: 0.78, metalness: 0.05 });
+    const mBamboo = new THREE.MeshStandardMaterial({ color: srgbColor(0x22c55e), emissive: srgbColor(0x15803d), emissiveIntensity: 0.2, roughness: 0.45, metalness: 0.08 });
+    const mBlack = new THREE.MeshStandardMaterial({ color: srgbColor(0x111827), roughness: 0.55, metalness: 0.1 });
+    const mWhiteFur = new THREE.MeshStandardMaterial({ color: srgbColor(0xffffff), emissive: srgbColor(0xf8fafc), emissiveIntensity: 0.18, roughness: 0.45, metalness: 0.05 });
+    const mSilver = new THREE.MeshStandardMaterial({ color: srgbColor(0xe2e8f0), emissive: srgbColor(0x94a3b8), emissiveIntensity: 0.14, roughness: 0.25, metalness: 0.65 });
+    const mPink = new THREE.MeshStandardMaterial({ color: srgbColor(0xf472b6), emissive: srgbColor(0xdb2777), emissiveIntensity: 0.3, roughness: 0.3, metalness: 0.35 });
+
+    // Reusable cute 3D Panda helper
+    function makeMiniPanda(climbing) {
+      const g = new THREE.Group();
+      // Plump white body
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12), mWhiteFur);
+      body.scale.set(1.0, 1.15, 0.92);
+      g.add(body);
+      // Black shoulder band
+      const chest = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.13, 8, 16), mBlack);
+      chest.rotation.x = Math.PI / 2;
+      chest.position.y = 0.14;
+      g.add(chest);
+      // White head
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 12), mWhiteFur);
+      head.position.set(0, 0.58, climbing ? -0.10 : 0.04);
+      g.add(head);
+      // Black ears
+      [-0.24, 0.24].forEach((ex) => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), mBlack);
+        ear.position.set(ex, 0.84, climbing ? -0.10 : 0.04);
+        g.add(ear);
+      });
+      // Black eye patches + nose
+      [-0.12, 0.12].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), mBlack);
+        eye.position.set(ex, 0.60, (climbing ? -0.10 : 0.04) + 0.29);
+        g.add(eye);
+      });
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), mBlack);
+      nose.position.set(0, 0.52, (climbing ? -0.10 : 0.04) + 0.33);
+      g.add(nose);
+      // Black arms & legs
+      if (climbing) {
+        [-0.36, 0.36].forEach((ax) => {
+          const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.09, 0.45, 8), mBlack);
+          arm.position.set(ax, 0.42, -0.22);
+          arm.rotation.x = -0.9;
+          g.add(arm);
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.10, 0.42, 8), mBlack);
+          leg.position.set(ax * 0.85, -0.34, 0.10);
+          leg.rotation.x = 0.4;
+          g.add(leg);
+        });
+      } else {
+        [-0.34, 0.34].forEach((ax) => {
+          const arm = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), mBlack);
+          arm.scale.set(0.8, 1.3, 0.9);
+          arm.position.set(ax, 0.15, 0.18);
+          g.add(arm);
+          const leg = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), mBlack);
+          leg.scale.set(0.9, 0.8, 1.35);
+          leg.position.set(ax * 0.78, -0.34, 0.22);
+          g.add(leg);
+        });
+      }
+      return g;
+    }
+
+    // Reusable spinning Ferris Wheel helper
+    function makeFerrisWheel(rimColorHex, gondolaColors) {
+      const g = new THREE.Group();
+      const rimMat = new THREE.MeshStandardMaterial({
+        color: srgbColor(rimColorHex),
+        emissive: srgbColor(rimColorHex),
+        emissiveIntensity: 0.45,
+        roughness: 0.25,
+        metalness: 0.5
+      });
+      // Pedestal
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 0.22, 18), mSilver);
+      base.position.y = 0.11;
+      g.add(base);
+      // A-frame support legs
+      [-0.55, 0.55].forEach((lx) => {
+        const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.25, 8), mPearl);
+        legL.position.set(lx, 1.15, -0.34);
+        legL.rotation.z = lx > 0 ? 0.24 : -0.24;
+        legL.rotation.x = 0.12;
+        const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.25, 8), mPearl);
+        legR.position.set(lx, 1.15, 0.34);
+        legR.rotation.z = lx > 0 ? 0.24 : -0.24;
+        legR.rotation.x = -0.12;
+        g.add(legL, legR);
+      });
+      // Spinning wheel assembly
+      const wheel = new THREE.Group();
+      wheel.position.set(0, 2.28, 0);
+      const outerRim = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.075, 10, 32), rimMat);
+      const innerRim = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.045, 8, 24), mWarmGlow);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.35, 12), mGold);
+      hub.rotation.x = Math.PI / 2;
+      wheel.add(outerRim, innerRim, hub);
+      const nSpokes = 12;
+      for (let i = 0; i < nSpokes; i++) {
+        const ang = (i / nSpokes) * Math.PI * 2;
+        const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.94, 6), mSilver);
+        sp.rotation.z = ang;
+        if (i < nSpokes / 2) wheel.add(sp);
+        // Glowing gondola cabin around rim
+        const cabMat = new THREE.MeshStandardMaterial({
+          color: srgbColor(gondolaColors[i % gondolaColors.length]),
+          emissive: srgbColor(gondolaColors[i % gondolaColors.length]),
+          emissiveIntensity: 0.45,
+          roughness: 0.3
+        });
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.28), cabMat);
+        cab.position.set(Math.cos(ang) * 1.48, Math.sin(ang) * 1.48, 0);
+        wheel.add(cab);
+      }
+      g.add(wheel);
+      return { group: g, wheel };
+    }
+
+    function attachLandmark(plateName, builderFn, labelLift, offsetX, offsetZ) {
+      const rec = plateByName.get(plateName);
+      if (!rec) return;
+      const built = builderFn();
+      const lg = new THREE.Group();
+      lg.add(built.group);
+      // Make clicking directly on any 3D landmark select its parent plate seamlessly!
+      built.group.traverse((child) => {
+        if (child.isMesh) {
+          child.userData.plateId = rec.data.id;
+          pickMeshes.push(child);
+        }
+      });
+      lg.position.set(rec.wx + (offsetX || 0), rec.curH + 0.06, rec.wz + (offsetZ || 0));
+      lg.visible = state.showLandmarks;
+      rec.group.add(lg);
+      rec.landmarkGroup = lg;
+      rec.landmarkLabelLift = labelLift || 2.8;
+      allLandmarkGroups.push(lg);
+      if (built.animate) landmarkAnimators.push(built.animate);
+    }
+
+    // 1. 春熙路 — IFS 国际金融中心 + 爬墙大熊猫
+    attachLandmark('春熙路', () => {
+      const g = new THREE.Group();
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(1.45, 3.1, 1.45), mDarkGlass);
+      tower.position.y = 1.55;
+      tower.castShadow = true;
+      g.add(tower);
+      // Warm luminous façade horizontal light strips
+      [0.85, 1.65, 2.45].forEach((ly) => {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.08, 1.50), mWarmGlow);
+        band.position.y = ly;
+        g.add(band);
+      });
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.14, 1.52), mGold);
+      crown.position.y = 3.12;
+      g.add(crown);
+      // Iconic climbing Giant Panda gripping the front-top edge!
+      const panda = makeMiniPanda(true);
+      panda.scale.setScalar(1.02);
+      panda.position.set(0, 2.88, 0.72);
+      panda.rotation.x = 0.25;
+      g.add(panda);
+      return {
+        group: g,
+        animate: (t) => {
+          panda.rotation.z = Math.sin(t * 2.2) * 0.05;
+        }
+      };
+    }, 4.1, 0.2, 0);
+
+    // 2. 金融城 — 交子双子塔 + 交子之环
+    attachLandmark('金融城', () => {
+      const g = new THREE.Group();
+      const bands = [];
+      [-0.85, 0.85].forEach((tx) => {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.45, 1.18), mSilver);
+        base.position.set(tx, 0.225, 0);
+        g.add(base);
+        const shaft = new THREE.Mesh(new THREE.BoxGeometry(1.02, 4.35, 1.02), mDarkGlass);
+        shaft.position.set(tx, 2.45, 0);
+        shaft.castShadow = true;
+        g.add(shaft);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.18, 1.08), mGold);
+        cap.position.set(tx, 4.68, 0);
+        g.add(cap);
+        // Animated LED light-show bands wrapping each twin tower
+        for (let b = 0; b < 5; b++) {
+          const bMat = new THREE.MeshBasicMaterial({
+            color: srgbColor(b % 2 === 0 ? 0xfbbf24 : 0x38bdf8),
+            transparent: true,
+            opacity: 0.85
+          });
+          const bm = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.14, 1.08), bMat);
+          bm.position.set(tx, 0.95 + b * 0.78, 0);
+          g.add(bm);
+          bands.push({ mat: bMat, phase: b * 0.9 + (tx > 0 ? 0.5 : 0) });
+        }
+      });
+      // Iconic glowing golden "交子之环" pedestrian ring bridge in front
+      const jiaoziRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.11, 10, 28),
+        new THREE.MeshStandardMaterial({ color: srgbColor(0xf97316), emissive: srgbColor(0xea580c), emissiveIntensity: 0.55, roughness: 0.25 })
+      );
+      jiaoziRing.rotation.x = Math.PI / 2;
+      jiaoziRing.position.set(0, 0.65, 1.38);
+      g.add(jiaoziRing);
+      return {
+        group: g,
+        animate: (t) => {
+          for (let i = 0; i < bands.length; i++) {
+            bands[i].mat.opacity = 0.45 + 0.5 * Math.sin(t * 3.0 - bands[i].phase);
+          }
+        }
+      };
+    }, 5.4, 0, -0.4);
+
+    // 3. 天府广场 — 太阳神鸟金色图腾
+    attachLandmark('天府广场', () => {
+      const g = new THREE.Group();
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.48, 0.35, 24), mPearl);
+      plinth.position.y = 0.175;
+      g.add(plinth);
+      const innerDisk = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 0.08, 24), mRedWall);
+      innerDisk.position.y = 0.38;
+      g.add(innerDisk);
+      // Floating rotating Golden Sun Bird emblem
+      const emblem = new THREE.Group();
+      emblem.position.y = 1.65;
+      const outerTorus = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.09, 10, 32), mGold);
+      outerTorus.rotation.x = Math.PI / 2;
+      const sunCore = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.10, 16), mGold);
+      emblem.add(outerTorus, sunCore);
+      for (let i = 0; i < 4; i++) {
+        const wing = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.055, 8, 16, Math.PI * 0.72), mGold);
+        wing.rotation.x = Math.PI / 2;
+        wing.rotation.z = (i / 4) * Math.PI * 2;
+        emblem.add(wing);
+      }
+      g.add(emblem);
+      return {
+        group: g,
+        animate: (t) => {
+          emblem.rotation.y = t * 0.65;
+          emblem.position.y = 1.65 + Math.sin(t * 2.0) * 0.14;
+        }
+      };
+    }, 3.1, 0, 0);
+
+    // 4. 猛追湾 — 339 天府熊猫塔（四川广播电视塔）
+    attachLandmark('猛追湾', () => {
+      const g = new THREE.Group();
+      // Flared architectural base
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.82, 0.75, 12), mSilver);
+      base.position.y = 0.375;
+      g.add(base);
+      // Slender tower shaft
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 3.65, 12), mPearl);
+      shaft.position.y = 2.45;
+      shaft.castShadow = true;
+      g.add(shaft);
+      // Signature wide flying-saucer observation deck
+      const deckLower = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.45, 0.36, 20), mSilver);
+      deckLower.position.y = 3.58;
+      const deckGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.24, 20), mCyanGlow);
+      deckGlass.position.y = 3.84;
+      const deckTop = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.92, 0.26, 20), mSilver);
+      deckTop.position.y = 4.08;
+      g.add(deckLower, deckGlass, deckTop);
+      // Antenna spire + pulsing red aviation beacon
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.12, 1.35, 8), mSilver);
+      spire.position.y = 4.82;
+      g.add(spire);
+      const beaconMat = new THREE.MeshBasicMaterial({ color: srgbColor(0xff2d46) });
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), beaconMat);
+      beacon.position.y = 5.52;
+      g.add(beacon);
+      return {
+        group: g,
+        animate: (t) => {
+          const s = 0.85 + 0.38 * Math.sin(t * 4.5);
+          beacon.scale.setScalar(s);
+        }
+      };
+    }, 6.0, 0, 0);
+
+    // 5. 华侨城 — 欢乐谷发光摩天轮
+    attachLandmark('华侨城', () => {
+      const fw = makeFerrisWheel(0xfbbf24, [0xef4444, 0x38bdf8, 0xfacc15, 0xec4899, 0x22c55e, 0xa855f7]);
+      fw.group.rotation.y = 0.35;
+      return {
+        group: fw.group,
+        animate: (t) => { fw.wheel.rotation.z = -t * 0.45; }
+      };
+    }, 4.3, 0, 0);
+
+    // 6. 国色天香 — 温江乐园粉金摩天轮 + 童话尖塔
+    attachLandmark('国色天香', () => {
+      const g = new THREE.Group();
+      const fw = makeFerrisWheel(0xf472b6, [0xf472b6, 0xfef08a, 0x38bdf8, 0xa78bfa]);
+      fw.group.scale.setScalar(0.95);
+      fw.group.position.set(-0.5, 0, 0);
+      fw.group.rotation.y = -0.3;
+      g.add(fw.group);
+      // Fairytale castle turret beside it
+      const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 1.65, 12), mPearl);
+      turret.position.set(1.35, 0.82, 0.3);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.2, 12), mPink);
+      roof.position.set(1.35, 2.22, 0.3);
+      g.add(turret, roof);
+      return {
+        group: g,
+        animate: (t) => { fw.wheel.rotation.z = -t * 0.52; }
+      };
+    }, 4.2, 0, 0);
+
+    // 7. 航空港 — 双流国际机场航站楼 + 盘旋微缩客机
+    attachLandmark('航空港', () => {
+      const g = new THREE.Group();
+      // Sleek curved terminal roof
+      const term = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.55, 1.15), mSilver);
+      term.position.set(0, 0.28, 0.6);
+      const roofWing = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 2.75, 12, 1, false, 0, Math.PI), mPearl);
+      roofWing.rotation.z = Math.PI / 2;
+      roofWing.position.set(0, 0.55, 0.6);
+      // Runway strip with guide lights
+      const runway = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.06, 0.55), mDarkRoof);
+      runway.position.set(0, 0.04, -0.75);
+      g.add(term, roofWing, runway);
+
+      // Miniature white commercial jetliner soaring gently overhead!
+      const planePivot = new THREE.Group();
+      planePivot.position.set(0, 2.65, 0);
+      const plane = new THREE.Group();
+      const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 2.05, 10), mWhiteFur);
+      fuselage.rotation.x = Math.PI / 2;
+      const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 10), mWhiteFur);
+      noseCone.rotation.x = Math.PI / 2;
+      noseCone.position.z = 1.22;
+      const mainWing = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.06, 0.48), mSilver);
+      mainWing.position.set(0, -0.02, 0.12);
+      const tailWing = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.05, 0.26), mSilver);
+      tailWing.position.set(0, 0.04, -0.82);
+      const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 0.36), mRedWall);
+      tailFin.position.set(0, 0.26, -0.82);
+      plane.add(fuselage, noseCone, mainWing, tailWing, tailFin);
+      plane.position.set(1.55, 0, 0);
+      plane.rotation.z = 0.26; // graceful inward banking angle!
+      planePivot.add(plane);
+      g.add(planePivot);
+
+      return {
+        group: g,
+        animate: (t) => {
+          planePivot.rotation.y = -t * 0.72;
+          planePivot.position.y = 2.65 + Math.sin(t * 1.8) * 0.22;
+        }
+      };
+    }, 3.9, 0, 0);
+
+    // 8. 世纪城 — 新世纪环球中心（标志性波浪玻璃穹顶）
+    attachLandmark('世纪城', () => {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.15, 1.38), mPearl);
+      body.position.y = 0.58;
+      body.castShadow = true;
+      // Arched luminous golden-glass wave façade
+      const atrium = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.75, 1.44), mWarmGlow);
+      atrium.position.y = 0.56;
+      const waveTop = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 2.48, 16, 1, false, 0, Math.PI), mSilver);
+      waveTop.rotation.z = Math.PI / 2;
+      waveTop.scale.set(1.0, 1.0, 0.52);
+      waveTop.position.y = 1.12;
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.10, 1.50), mCyanGlow);
+      trim.position.y = 1.15;
+      g.add(body, atrium, waveTop, trim);
+      return { group: g };
+    }, 2.6, 0, 0);
+
+    // 9. 北湖 — 成都大熊猫繁育研究基地（坐姿大熊猫 + 翠绿竹林）
+    attachLandmark('北湖', () => {
+      const g = new THREE.Group();
+      const mound = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.72, 0.24, 18), mBamboo);
+      mound.position.y = 0.12;
+      g.add(mound);
+      const panda = makeMiniPanda(false);
+      panda.scale.setScalar(1.38);
+      panda.position.set(-0.25, 0.92, 0.12);
+      panda.rotation.y = 0.35;
+      g.add(panda);
+      // Bamboo stalks behind & beside panda
+      const stalks = [[0.85, 1.9, -0.35], [1.15, 1.55, 0.15], [0.58, 2.25, -0.68], [-1.05, 1.65, -0.55]];
+      stalks.forEach(([bx, bh, bz]) => {
+        const s = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, bh, 8), mBamboo);
+        s.position.set(bx, bh * 0.5 + 0.18, bz);
+        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.52, 7), mBamboo);
+        tuft.position.set(bx, bh + 0.25, bz);
+        g.add(s, tuft);
+      });
+      return {
+        group: g,
+        animate: (t) => {
+          panda.rotation.y = 0.35 + Math.sin(t * 1.4) * 0.14;
+        }
+      };
+    }, 3.1, 0, 0);
+
+    // 10. 武侯祠 — 武侯祠/锦里红墙双层飞檐古阁
+    attachLandmark('武侯祠', () => {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.32, 1.85), mPearl);
+      base.position.y = 0.16;
+      const hall1 = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.85, 1.38), mRedWall);
+      hall1.position.y = 0.74;
+      hall1.castShadow = true;
+      const roof1 = new THREE.Mesh(new THREE.ConeGeometry(1.48, 0.58, 4), mDarkRoof);
+      roof1.rotation.y = Math.PI / 4;
+      roof1.position.y = 1.42;
+      const hall2 = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.62, 0.92), mRedWall);
+      hall2.position.y = 1.82;
+      const roof2 = new THREE.Mesh(new THREE.ConeGeometry(1.06, 0.58, 4), mDarkRoof);
+      roof2.rotation.y = Math.PI / 4;
+      roof2.position.y = 2.38;
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), mGold);
+      finial.position.y = 2.74;
+      // Glowing red lanterns
+      [-0.78, 0.78].forEach((lx) => {
+        const lant = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshBasicMaterial({ color: srgbColor(0xff4d4f) }));
+        lant.position.set(lx, 1.02, 0.84);
+        g.add(lant);
+      });
+      g.add(base, hall1, roof1, hall2, roof2, finial);
+      return { group: g };
+    }, 3.2, 0, 0);
+
+    // 11. 浣花溪 — 杜甫草堂茅屋竹林
+    attachLandmark('浣花溪', () => {
+      const g = new THREE.Group();
+      const yard = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.48, 0.18, 16), mPearl);
+      yard.position.y = 0.09;
+      const cottage = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.72, 1.05), new THREE.MeshStandardMaterial({ color: srgbColor(0xfef3c7), roughness: 0.7 }));
+      cottage.position.set(-0.15, 0.54, 0);
+      const thatch = new THREE.Mesh(new THREE.ConeGeometry(1.22, 0.72, 4), mThatch);
+      thatch.rotation.y = Math.PI / 4;
+      thatch.scale.set(1.18, 1.0, 0.9);
+      thatch.position.set(-0.15, 1.24, 0);
+      g.add(yard, cottage, thatch);
+      [[0.85, 1.45, -0.25], [0.68, 1.72, 0.35]].forEach(([bx, bh, bz]) => {
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, bh, 7), mBamboo);
+        st.position.set(bx, bh * 0.5 + 0.12, bz);
+        const lf = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.44, 6), mBamboo);
+        lf.position.set(bx, bh + 0.16, bz);
+        g.add(st, lf);
+      });
+      return { group: g };
+    }, 2.6, 0, 0);
+
+    // 12. 东安湖 — 东安湖体育公园“飞碟”体育场 + 大运火炬塔
+    attachLandmark('东安湖', () => {
+      const g = new THREE.Group();
+      // Flying-saucer main stadium dome
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.15, 0.65, 24), mSilver);
+      bowl.position.set(-0.25, 0.34, 0);
+      bowl.castShadow = true;
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(1.42, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), mPearl);
+      dome.scale.set(1.0, 0.45, 1.0);
+      dome.position.set(-0.25, 0.62, 0);
+      // Golden Sun Bird ring emblem on top of stadium roof
+      const roofRing = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.08, 8, 24), mGold);
+      roofRing.rotation.x = Math.PI / 2;
+      roofRing.position.set(-0.25, 1.16, 0);
+      // Slender Universiade torch tower beside stadium
+      const torch = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.07, 2.55, 10), mGold);
+      torch.position.set(1.55, 1.28, -0.35);
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.55, 10), new THREE.MeshBasicMaterial({ color: srgbColor(0xff6b35) }));
+      flame.position.set(1.55, 2.75, -0.35);
+      g.add(bowl, dome, roofRing, torch, flame);
+      return {
+        group: g,
+        animate: (t) => {
+          const s = 0.88 + 0.22 * Math.sin(t * 5.2);
+          flame.scale.set(s, 0.9 + 0.25 * Math.cos(t * 6.1), s);
+        }
+      };
+    }, 3.4, 0, 0);
+
+    // 13. 麓湖湖区 — 麓湖艺展中心雕塑白建筑 + 湖面帆船
+    attachLandmark('麓湖湖区', () => {
+      const g = new THREE.Group();
+      const lakeHalo = new THREE.Mesh(
+        new THREE.CircleGeometry(1.75, 28),
+        new THREE.MeshBasicMaterial({ color: srgbColor(0x06b6d4), transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+      );
+      lakeHalo.rotation.x = -Math.PI / 2;
+      lakeHalo.position.y = 0.04;
+      // Sculptural curved white Luxelakes Art Center
+      const wing1 = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.85, 0.85), mPearl);
+      wing1.position.set(-0.25, 0.44, -0.2);
+      wing1.rotation.y = 0.35;
+      const wing2 = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.15, 0.72), mWhiteFur);
+      wing2.position.set(0.25, 0.58, 0.15);
+      wing2.rotation.y = -0.45;
+      // Miniature sailboat gently bobbing on Luxelakes!
+      const boat = new THREE.Group();
+      boat.position.set(-1.05, 0.16, 0.82);
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.68), mGold);
+      const sail = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.88, 3), mWhiteFur);
+      sail.position.set(0, 0.52, 0);
+      boat.add(hull, sail);
+      g.add(lakeHalo, wing1, wing2, boat);
+      return {
+        group: g,
+        animate: (t) => {
+          boat.rotation.z = Math.sin(t * 2.1) * 0.08;
+          boat.position.y = 0.16 + Math.sin(t * 2.6) * 0.05;
+        }
+      };
+    }, 2.9, 0, 0);
+  })();
 
   // ---- Selection Beacon (Pulsing Ring + Soft Vertical Light Beam) ----
   const beaconGroup = new THREE.Group();
@@ -1252,6 +1789,14 @@
     });
   }
 
+  const chkLandmarks = document.getElementById('chk-landmarks');
+  if (chkLandmarks) {
+    chkLandmarks.addEventListener('change', (e) => {
+      state.showLandmarks = e.target.checked;
+      allLandmarkGroups.forEach((lg) => { lg.visible = state.showLandmarks; });
+    });
+  }
+
   // Panel collapse toggle
   document.getElementById('btn-toggle-panel').addEventListener('click', () => {
     const isCollapsed = controlPanelEl.classList.contains('collapsed');
@@ -1531,7 +2076,8 @@
       const isHov = p.id === state.hoveredId;
       const isMatch = state.filter ? state.filter.matchFn(p) : false;
 
-      projVec.set(rec.wx, rec.curH + rec.curLift + 0.55, rec.wz);
+      const extraY = (state.showLandmarks && rec.landmarkLabelLift) ? rec.landmarkLabelLift : 0.55;
+      projVec.set(rec.wx, rec.curH + rec.curLift + extraY, rec.wz);
       projVec.project(camera);
       if (projVec.z > 1.0 || projVec.x < -1.05 || projVec.x > 1.05 || projVec.y < -1.05 || projVec.y > 1.05) {
         rec.labelEl.style.display = 'none';
@@ -1622,6 +2168,7 @@
         r.curH += (r.targetH - r.curH) * lerpK;
         r.mesh.scale.z = r.curH;
         r.borderLine.position.y = r.curH + 0.055;
+        if (r.landmarkGroup) r.landmarkGroup.position.y = r.curH + 0.06;
       }
       if (Math.abs(r.curLift - r.targetLift) > 0.002) {
         r.curLift += (r.targetLift - r.curLift) * lerpK;
@@ -1686,7 +2233,14 @@
       }
     }
 
-    // 5. Gentle drift on ambient particles
+    // 5. Animate 3D Chengdu micro-landmarks (spinning Ferris wheels, circling plane, Sun Bird, Twin Towers LEDs...)
+    if (state.showLandmarks) {
+      for (let i = 0; i < landmarkAnimators.length; i++) {
+        landmarkAnimators[i](elapsed);
+      }
+    }
+
+    // 6. Gentle drift on ambient particles
     const pts = scene.getObjectByName('ambientParticles');
     if (pts) pts.rotation.y = elapsed * 0.012;
 
